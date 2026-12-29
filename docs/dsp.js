@@ -39,7 +39,7 @@ function response(sections, hz, rate) {
   );
 }
 
-function render(channels, rate, bands) {
+function render(channels, rate, bands, inPlace = false) {
   let input = 0,
     output = 0,
     dryPeak = 0,
@@ -47,7 +47,7 @@ function render(channels, rate, bands) {
   const filters = bands.map((b) => section(b, rate));
   const wet = channels.map((src) => {
     // Preserve double-precision state across blocks without a full Float64 track.
-    const data = new Float32Array(src.length);
+    const data = inPlace ? src : new Float32Array(src.length);
     const stages = filters.map((co) => ({ co, z1: 0, z2: 0 }));
     const scratch = new Float64Array(32768);
     for (let start = 0; start < src.length; start += scratch.length) {
@@ -135,7 +135,7 @@ function workerMain() {
       data.chunk.forEach((ch, i) => source[i].set(ch, data.offset));
       return;
     }
-    const result = render(source, data.rate, data.bands);
+    const result = render(source, data.rate, data.bands, data.inPlace);
     const file = new Blob([wav(result.channels, data.rate)], {
       type: "audio/wav",
     });

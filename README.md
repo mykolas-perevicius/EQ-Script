@@ -1,9 +1,9 @@
 # EQ Lab
 
-Open `docs/index.html` with the other three files alongside it, or run
+Open `docs/index.html` with the other four files alongside it, or run
 `python -m http.server 8765 --bind 127.0.0.1 --directory docs` and visit
 http://127.0.0.1:8765/. No build, remote fonts, telemetry, or uploads.
-Neither tracked WAV is used or copied. Their provenance is unconfirmed.
+The two WAVs with unconfirmed provenance were removed in an ordinary commit.
 The demo synthesizes drums from sine waves and seeded noise.
 
 Press Play, open or drop a file, or choose the 440 Hz tone. The demo starts
@@ -21,10 +21,39 @@ IIR preview uses the previous level while a worker renders at the file rate.
 Wait for **RMS matched** for exact A/B and export. The entire clip must fit
 in memory. A single sustained sine may sound unchanged after matching.
 
+## Listening tools
+
+- **Ear game** plays two seconds of generated percussion. Compare A and B,
+  then choose the hidden peak frequency. The gain sign is shown. After
+  three and six correct answers, the choices increase from 3 to 5 to 9
+  while the boost or cut drops from 10 to 7 to 4 dB. Only the two score
+  counters persist in local storage, when available.
+- **Match** compares the unfiltered source to a local reference. It samples
+  up to sixteen 100 ms windows per channel, measures energy in up to six
+  frequency ranges and subtracts the overall level difference. Peaks are
+  limited to ±8 dB before applying strength (65% initially). A spread over
+  19 dB or fewer than three bands above −25 dB relative energy triggers a
+  warning. These are approximate starting points. Apply replaces the EQ.
+- **Mic** asks for access only on tap. Its analyser has no output connection.
+  No mic samples enter a recording, download or network request. Tap again
+  to stop. Leaving the page or starting the game releases the microphone.
+  Requires a secure context such as HTTPS or localhost.
+- **Undo** (Ctrl/Cmd+Z) keeps up to 60 EQ edits per session. A drag counts
+  once. Pinch inside the graph to change Q on a peak or pass filter.
+  Pinch elsewhere for page zoom. **Link** encodes only filter settings in
+  the URL fragment. The recipient needs access to the same page.
+- Playback starts with a tap. On supporting iPhones the page requests the
+  playback audio session. Check Silent Mode and volume if nothing plays.
+  Save WAV opens the native share sheet on devices supporting file
+  sharing. Choose Save to Files. Other browsers download the WAV.
+
 ## Python
 
 Install with `python -m pip install -r requirements.txt`. Use a local
 file supported by SoundFile. The output is PCM16 WAV at the input rate.
+All three paths must be distinct, including hard links. Outputs are staged
+in their destination directories before replacement. Each rename is atomic
+individually. Two files cannot be replaced as a single transaction.
 
 ```sh
 python audio_peak_eq.py my-recording.wav adjusted.wav --peak_freq 1000 --q_factor 2 --gain_dB -6
@@ -94,12 +123,16 @@ exactly zero. Pass filters use Q = 1/√2. Shelves use S=1.
 
 ```sh
 python -m unittest discover -s tests
-python -m pip install playwright
-python -m playwright install chromium  # skip if chromium is on PATH
-python tests/browser.py
+python -m pip install playwright psutil
+python -m playwright install chromium firefox webkit
+for engine in chromium firefox webkit; do
+  ENGINE=$engine python tests/browser.py || exit 1
+done
 ```
 
-The browser check disconnects Chromium after local loading. It exercises
+The Actions matrix runs these checks in touch-enabled Chromium, Firefox
+and WebKit at 402×874 with a virtual audio output. The browser goes offline
+after local loading. It exercises
 playback controls, keyboard and pointer edits, presets, import and download
 at 402×874. It compares every PCM16 sample against the matched CLI for
 seeded stereo at 22.05 and 48 kHz and mono at 44.1 kHz, with all five filter
@@ -107,3 +140,16 @@ types in a six-stage chain. Tolerance is **one PCM16 step** (1/32768
 full scale, allowing for rounding), with RMS within 0.01 dB of the saved
 reference on these probes. This comparison covers rendered files, excluding
 hardware resampling and the transient live preview.
+
+
+Tests use generated audio, a synthetic microphone stream, touch taps,
+a simulated two-pointer pinch and a stand-in share sheet. Linux WebKit
+does not reproduce iOS audio routing, system permissions or the Files app.
+
+The long-file check generates ten minutes of stereo PCM16 at 44.1 kHz.
+It times file selection through a ready-to-save WAV with Warmer, samples
+summed child process RSS every 50 ms and checks a UI timer during rendering.
+RSS includes Playwright and browser subprocesses, and may count shared
+pages more than once. The worker preserves filter state across 32,768-frame
+blocks and reuses input memory for large tracks. Decoding and playback
+still use full buffers. Memory-constrained phones may need shorter clips.

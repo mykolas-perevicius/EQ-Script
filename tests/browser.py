@@ -1,4 +1,4 @@
-"""Offline Chromium smoke test and sample-by-sample comparison with CLI."""
+"""Offline touch browser smoke test and sample-by-sample comparison with CLI."""
 
 import functools
 import os

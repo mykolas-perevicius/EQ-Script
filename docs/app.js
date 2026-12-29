@@ -165,7 +165,10 @@ const yieldUI = () => new Promise((resolve) => setTimeout(resolve, 0));
 async function requestRender() {
   if (busy) return;
   busy = true;
-  if (newSource) {
+  // For long clips, let the worker overwrite its input copy and transfer
+  // ownership back. Only short clips retain a dry cache for the next edit.
+  const inPlace = source.length * source.numberOfChannels > 4000000;
+  if (newSource || inPlace) {
     const track = source;
     newSource = false;
     for (let offset = 0; offset < track.length; offset += blockSize) {
@@ -187,7 +190,12 @@ async function requestRender() {
       }
     }
   }
-  worker.postMessage({ id: version, bands: audibleBands(), rate: rate() });
+  worker.postMessage({
+    id: version,
+    inPlace,
+    bands: audibleBands(),
+    rate: rate(),
+  });
 }
 worker.onmessage = async ({ data }) => {
   if (data.id === version) {
@@ -223,7 +231,7 @@ worker.onmessage = async ({ data }) => {
 };
 $("save").onclick = async () => {
   const file = new File([result.file], "eq-lab.wav", { type: "audio/wav" });
-  if (navigator.maxTouchPoints && navigator.canShare?.({ files: [file] })) {
+  if (navigator.canShare?.({ files: [file] })) {
     try {
       await navigator.share({ files: [file] });
       return;
@@ -460,6 +468,10 @@ function update() {
     pressed(el, el.textContent === preset);
   filters = audibleBands().map((b) => section(b, rate()));
   version++;
+  if (result && source.length * source.numberOfChannels > 4000000) {
+    result.buf = null;
+    result.file = null;
+  }
   $("save").disabled = true;
   $("status").textContent = "Matching…";
   requestRender();

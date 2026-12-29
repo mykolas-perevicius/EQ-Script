@@ -83,17 +83,34 @@ def features(page, root):
     page.locator("#strength").press("End")
     page.tap("#apply")
     assert page.evaluate("bands.length===6 && bands[5].gain<bands[0].gain")
+    expect(page.locator("#save")).to_be_enabled()
+    # Compare the low-to-high balance of the actual matched output.
+    before, after = page.evaluate("""()=>{
+      const balance=b=>{
+        const levels=profile(b,[80,200,500,1250,3150,8000])
+        return levels[5]-levels[0]
+      }
+      return [balance(source),balance(result.buf)]
+    }""")
+    assert after < before
     page.locator("#reference").set_input_files(root / "sine.wav")
     expect(page.locator("#warning")).to_contain_text("Too different")
     page.tap("#dismiss")
 
     # Use a stand-in share sheet and check user activation and WAV payload.
     page.evaluate("""()=>{
-      Object.defineProperty(navigator,'canShare',{configurable:true,value:()=>true})
+      const save=document.getElementById("save")
+      window.inClick=false
+      save.addEventListener("click",event=>{window.inClick=event.isTrusted},{capture:true,once:true})
+      save.addEventListener("click",()=>{window.inClick=false},{once:true})
+      Object.defineProperty(navigator,'canShare' ,{configurable:true,value:()=>true})
       Object.defineProperty(navigator,'share',{configurable:true,value:async({files})=>{
-        window.shared=[files[0].type,files[0].size,navigator.userActivation.isActive]
+        window.shared=[files[0].type,files[0].size,window.inClick,navigator.userActivation?.isActive,navigator.maxTouchPoints]
       }})
     }""")
     page.tap("#save")
-    assert page.evaluate("window.shared") == ["audio/wav", 88244, True]
+    page.wait_for_function("() => !!window.shared")
+    shared = page.evaluate("window.shared")
+    print("share MIME, bytes, trusted click, activation, touch points", shared)
+    assert shared[:3] == ["audio/wav", 88244, True], shared
     page.evaluate("delete navigator.share;delete navigator.canShare")
