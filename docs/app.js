@@ -53,7 +53,7 @@ const rate = () => source.sampleRate;
 const position = () =>
   playing ? (ctx.currentTime - start) % source.duration : offset;
 const workerCode =
-  [section, render, workerMain].map((f) => f.toString()).join("\n") +
+  [section, render, wav, workerMain].map((f) => f.toString()).join("\n") +
   "\nworkerMain()";
 const worker = new Worker(
   URL.createObjectURL(new Blob([workerCode], { type: "text/javascript" })),
@@ -93,6 +93,11 @@ function load(buf, title, button) {
   stop();
   offset = 0;
   source = buf;
+  const raw = buf.getChannelData(0);
+  overview = Float32Array.from(
+    { length: 32768 },
+    (_, i) => raw[Math.floor((i * raw.length) / 32768)],
+  );
   result = null;
   newSource = true;
   limit = Math.min(20000, Math.floor(rate() * 0.49));
@@ -148,53 +153,95 @@ async function openFile(file) {
 function audibleBands() {
   return bands.map((b) => ({ ...b, hz: Math.min(b.hz, limit) }));
 }
-function requestRender() {
+const blockSize = 262144;
+const yieldUI = () => new Promise((resolve) => setTimeout(resolve, 0));
+async function requestRender() {
   if (busy) return;
   busy = true;
-  const channels = newSource
-    ? Array.from({ length: source.numberOfChannels }, (_, i) =>
-        source.getChannelData(i),
-      )
-    : null;
-  worker.postMessage({
-    source: channels,
-    id: version,
-    bands: audibleBands(),
-    rate: rate(),
-  });
-  newSource = false;
-}
-worker.onmessage = ({ data }) => {
-  busy = false;
-  if (data.id !== version) {
-    requestRender();
-    return;
+  if (newSource) {
+    const track = source;
+    newSource = false;
+    for (let offset = 0; offset < track.length; offset += blockSize) {
+      const chunk = Array.from({ length: track.numberOfChannels }, (_, i) => {
+        const block = new Float32Array(
+          Math.min(blockSize, track.length - offset),
+        );
+        track.copyFromChannel(block, i, offset);
+        return block;
+      });
+      worker.postMessage(
+        { chunk, offset, length: track.length },
+        chunk.map((ch) => ch.buffer),
+      );
+      if (offset && offset % (blockSize * 8) === 0) await yieldUI();
+      if (track !== source) {
+        busy = false;
+        return requestRender();
+      }
+    }
   }
-  const buf = new AudioBuffer({
-    numberOfChannels: data.channels.length,
-    length: source.length,
-    sampleRate: rate(),
-  });
-  data.channels.forEach((ch, i) => buf.copyToChannel(ch, i));
-  result = { ...data, buf };
-  $("save").disabled = false;
-  $("status").textContent = "RMS matched";
-  if (playing) route();
+  worker.postMessage({ id: version, bands: audibleBands(), rate: rate() });
+}
+worker.onmessage = async ({ data }) => {
+  if (data.id === version) {
+    const buf = new AudioBuffer({
+      numberOfChannels: data.channels.length,
+      length: source.length,
+      sampleRate: rate(),
+    });
+    for (
+      let offset = 0;
+      offset < buf.length && data.id === version;
+      offset += blockSize
+    ) {
+      data.channels.forEach((ch, i) =>
+        buf.copyToChannel(ch.subarray(offset, offset + blockSize), i, offset),
+      );
+      if (offset && offset % (blockSize * 8) === 0) await yieldUI();
+    }
+    if (data.id === version) {
+      result = {
+        buf,
+        dryGain: data.dryGain,
+        wetGain: data.wetGain,
+        file: data.file,
+      };
+      $("save").disabled = false;
+      $("status").textContent = "RMS matched";
+      if (playing) route();
+    }
+  }
+  busy = false;
+  if (data.id !== version) requestRender();
 };
-$("save").onclick = () => {
+$("save").onclick = async () => {
+  const file = new File([result.file], "eq-lab.wav", { type: "audio/wav" });
+  if (navigator.maxTouchPoints && navigator.canShare?.({ files: [file] })) {
+    try {
+      await navigator.share({ files: [file] });
+      return;
+    } catch (error) {
+      if (error.name === "AbortError") return;
+    }
+  }
   const a = document.createElement("a");
-  a.href = URL.createObjectURL(
-    new Blob([wav(result.channels, rate())], { type: "audio/wav" }),
-  );
-  a.download = "eq-lab.wav";
+  a.href = URL.createObjectURL(file);
+  a.download = file.name;
+  document.body.append(a);
   a.click();
-  setTimeout(() => URL.revokeObjectURL(a.href), 30000);
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 60000);
 };
-
 function fadeOut() {
   if (!active) return;
   const now = ctx.currentTime;
-  active.level.gain.cancelAndHoldAtTime(now);
+  const param = active.level.gain;
+  if (param.cancelAndHoldAtTime) param.cancelAndHoldAtTime(now);
+  else {
+    const value = param.value;
+    param.cancelScheduledValues(now);
+    param.setValueAtTime(value, now);
+  }
   active.level.gain.linearRampToValueAtTime(0, now + 0.012);
   active.node.stop(now + 0.013);
   active = null;
@@ -245,16 +292,7 @@ $("play").onclick = () => {
     stop();
     return;
   }
-  if (!ctx) {
-    ctx = new AudioContext();
-    analyser = ctx.createAnalyser();
-    analyser.fftSize = 4096;
-    // Bound transient preview levels during edits.
-    const ceiling = ctx.createWaveShaper();
-    ceiling.curve = new Float32Array([-0.99, 0, 0.99]);
-    analyser.connect(ceiling).connect(ctx.destination);
-  }
-  ctx.resume();
+  unlock();
   playing = true;
   start = ctx.currentTime - offset;
   route();
@@ -536,7 +574,8 @@ function draw() {
 function clock(t) {
   return Math.floor(t / 60) + ":" + String(Math.floor(t % 60)).padStart(2, "0");
 }
-let lastFrame = "";
+let overview,
+  lastFrame = "";
 function frame() {
   requestAnimationFrame(frame);
   const key = [
@@ -554,7 +593,7 @@ function frame() {
   $("time").textContent = clock(t) + " / " + clock(source.duration);
   $("seek").value = fraction;
   const [c, w, h] = canvas("wave"),
-    samples = source.getChannelData(0);
+    samples = overview;
   for (let i = 0; i < w; i += 4) {
     let peak = 0;
     for (let j = 0; j < 48; j++)
@@ -571,3 +610,22 @@ function frame() {
 $("demo").click();
 choose("Warmer");
 frame();
+
+function unlock() {
+  try {
+    if (navigator.audioSession) navigator.audioSession.type = "playback";
+  } catch {}
+  if (!ctx) {
+    ctx = new AudioContext();
+    analyser = ctx.createAnalyser();
+    analyser.fftSize = 4096;
+    // Bound transient preview levels during edits.
+    const ceiling = ctx.createWaveShaper();
+    ceiling.curve = new Float32Array([-0.99, 0, 0.99]);
+    analyser.connect(ceiling).connect(ctx.destination);
+  }
+  ctx.resume();
+  ctx.onstatechange = () => {
+    if (ctx.state === "interrupted" || ctx.state === "suspended") stop();
+  };
+}

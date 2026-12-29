@@ -11,6 +11,7 @@ from pathlib import Path
 
 import numpy as np
 import soundfile as sf
+from long_file import benchmark
 from playwright.sync_api import expect, sync_playwright
 
 
@@ -89,7 +90,7 @@ with (
     browser = getattr(pw, os.environ.get("ENGINE", "chromium")).launch()
     page = browser.new_page(has_touch=True, viewport={"width": 402, "height": 874})
     errors = []
-    page.on("pageerror", lambda e: errors.append(str(e)))
+    page.on("pageerror", lambda e: (print(e), errors.append(str(e))))
     url = f"http://127.0.0.1:{server.server_port}/"
     page.on(
         "request",
@@ -109,10 +110,22 @@ with (
     page.locator(".bands .band").nth(3).click()
     assert page.input_value("#hz") == "9000", page.input_value("#hz")
     page.tap("#play")
+    print(
+        "audio",
+        page.evaluate(
+            "() => [ctx.state, typeof AudioParam.prototype.cancelAndHoldAtTime]"
+        ),
+    )
     page.click("#dry")
     page.click("#wet")
     page.click("#tone")
     page.tap("#play")
+    print(
+        "audio",
+        page.evaluate(
+            "() => [ctx.state, typeof AudioParam.prototype.cancelAndHoldAtTime]"
+        ),
+    )
     for name in ["Phone speaker", "Less boom", "Clearer voice", "Warmer"]:
         page.get_by_text(name).click()
     point = page.locator(".point").nth(2)
@@ -127,6 +140,8 @@ with (
     assert page.evaluate("document.documentElement.scrollWidth") <= 402
     for sr, n in [(22050, 2), (44100, 1), (48000, 2)]:
         check(page, Path(tmp), sr, n)
+    page.get_by_text("Warmer").click()
+    benchmark(page, Path(tmp))
     browser.close()
     server.shutdown()
     assert not errors, errors

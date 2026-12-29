@@ -46,35 +46,49 @@ function render(channels, rate, bands) {
     wetPeak = 0;
   const filters = bands.map((b) => section(b, rate));
   const wet = channels.map((src) => {
-    const data = new Float64Array(src);
-    for (let i = 0; i < src.length; i++) {
-      input += src[i] ** 2;
-      dryPeak = Math.max(dryPeak, Math.abs(src[i]));
-    }
-    for (const [b0, b1, b2, , a1, a2] of filters) {
-      let z1 = 0,
-        z2 = 0;
-      for (let i = 0; i < data.length; i++) {
-        const x = data[i],
-          y = b0 * x + z1;
-        z1 = b1 * x - a1 * y + z2;
-        z2 = b2 * x - a2 * y;
-        data[i] = y;
+    // Preserve double-precision state across blocks without a full Float64 track.
+    const data = new Float32Array(src.length);
+    const stages = filters.map((co) => ({ co, z1: 0, z2: 0 }));
+    const scratch = new Float64Array(32768);
+    for (let start = 0; start < src.length; start += scratch.length) {
+      const block = scratch.subarray(
+        0,
+        Math.min(scratch.length, src.length - start),
+      );
+      block.set(src.subarray(start, start + block.length));
+      for (let i = 0; i < block.length; i++) {
+        input += block[i] ** 2;
+        dryPeak = Math.max(dryPeak, Math.abs(block[i]));
       }
-    }
-    for (let i = 0; i < data.length; i++) {
-      output += data[i] ** 2;
-      wetPeak = Math.max(wetPeak, Math.abs(data[i]));
+      for (const stage of stages) {
+        const [b0, b1, b2, , a1, a2] = stage.co;
+        let { z1, z2 } = stage;
+        for (let i = 0; i < block.length; i++) {
+          const x = block[i],
+            y = b0 * x + z1;
+          z1 = b1 * x - a1 * y + z2;
+          z2 = b2 * x - a2 * y;
+          block[i] = y;
+        }
+        stage.z1 = z1;
+        stage.z2 = z2;
+      }
+      for (let i = 0; i < block.length; i++) {
+        output += block[i] ** 2;
+        wetPeak = Math.max(wetPeak, Math.abs(block[i]));
+      }
+      data.set(block, start);
     }
     return data;
   });
   const match = output ? Math.sqrt(input / output) : 1;
   const dryGain = 1 / Math.max(1, dryPeak / 0.99, (wetPeak * match) / 0.99);
   const wetGain = dryGain * match;
+  for (const ch of wet) for (let i = 0; i < ch.length; i++) ch[i] *= wetGain;
   return {
     dryGain,
     wetGain,
-    channels: wet.map((ch) => Float32Array.from(ch, (x) => x * wetGain)),
+    channels: wet,
   };
 }
 
@@ -115,10 +129,18 @@ function wav(channels, rate) {
 function workerMain() {
   let source;
   self.onmessage = ({ data }) => {
-    if (data.source) source = data.source;
+    if (data.chunk) {
+      if (!data.offset)
+        source = data.chunk.map(() => new Float32Array(data.length));
+      data.chunk.forEach((ch, i) => source[i].set(ch, data.offset));
+      return;
+    }
     const result = render(source, data.rate, data.bands);
+    const file = new Blob([wav(result.channels, data.rate)], {
+      type: "audio/wav",
+    });
     self.postMessage(
-      { ...result, id: data.id },
+      { ...result, file, id: data.id },
       result.channels.map((c) => c.buffer),
     );
   };
