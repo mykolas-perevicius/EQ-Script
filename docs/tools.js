@@ -130,12 +130,18 @@ function restore() {
 window.addEventListener("hashchange", restore);
 restore();
 
-// No connection from the microphone to playback, file rendering or storage.
+// Keep the mic graph separate from playback, file rendering and storage.
 let stream,
+  micInput,
+  mute,
   micRequest = 0;
 function disconnectMic() {
   micRequest++;
   stream?.getTracks().forEach((t) => t.stop());
+  micInput?.disconnect();
+  micAnalyser?.disconnect();
+  mute?.disconnect();
+  micInput = mute = null;
   stream = null;
   micAnalyser = null;
   pressed($("mic"), false);
@@ -158,7 +164,13 @@ $("mic").onclick = async () => {
     stream = input;
     micAnalyser = ctx.createAnalyser();
     micAnalyser.fftSize = 4096;
-    ctx.createMediaStreamSource(stream).connect(micAnalyser);
+    bins.fill(0);
+    // WebKit may stop pulling an unconnected analyser. Silence the sink
+    // before connecting anything, so speakers never monitor the mic.
+    micInput = ctx.createMediaStreamSource(stream);
+    mute = ctx.createGain();
+    mute.gain.value = 0;
+    micInput.connect(micAnalyser).connect(mute).connect(ctx.destination);
     stream.getAudioTracks()[0].onended = disconnectMic;
     $("spectrum").checked = true;
     $("notice").textContent =

@@ -34,7 +34,7 @@ in memory. A single sustained sine may sound unchanged after matching.
   limited to ±8 dB before applying strength (65% initially). A spread over
   19 dB or fewer than three bands above −25 dB relative energy triggers a
   warning. These are approximate starting points. Apply replaces the EQ.
-- **Mic** asks for access only on tap. Its analyser has no output connection.
+- **Mic** asks for access only on tap. A silent output keeps the analyser active.
   No mic samples enter a recording, download or network request. Tap again
   to stop. Leaving the page or starting the game releases the microphone.
   Requires a secure context such as HTTPS or localhost.

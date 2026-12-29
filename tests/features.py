@@ -47,8 +47,10 @@ def features(page, root):
     # A synthetic MediaStream exercises mic lifecycle without accessing hardware.
     page.evaluate("""()=>{
       window.calls=0
-      window.fake=ctx.createMediaStreamDestination()
-      const osc=ctx.createOscillator()
+      window.generator=new AudioContext()
+      generator.resume()
+      window.fake=generator.createMediaStreamDestination()
+      window.osc=generator.createOscillator()
       osc.connect(fake);osc.start()
       Object.defineProperty(navigator.mediaDevices,'getUserMedia',{configurable:true,value:async()=>{
         calls++
@@ -58,8 +60,16 @@ def features(page, root):
     }""")
     assert page.evaluate("!stream && !micAnalyser")
     page.tap("#mic")
-    page.wait_for_function("()=>micAnalyser && bins.some(x=>x>0)")
+    expect(page.locator("#notice")).to_contain_text("Live microphone")
+    print(
+        "mic and generator",
+        page.evaluate("()=>[ctx.state,generator.state,mute.gain.value,stream.active]"),
+    )
+    page.wait_for_function(
+        "()=>micAnalyser && mute.gain.value===0 && bins.some(x=>x>0)"
+    )
     page.tap("#mic")
+    page.evaluate("osc.stop();generator.close()")
     assert page.evaluate(
         "!micAnalyser && fake.stream.getTracks()[0].readyState==='ended'"
     )
@@ -112,5 +122,5 @@ def features(page, root):
     page.wait_for_function("() => !!window.shared")
     shared = page.evaluate("window.shared")
     print("share MIME, bytes, trusted click, activation, touch points", shared)
-    assert shared[:3] == ["audio/wav", 88244, True], shared
+    assert shared[:4] == ["audio/wav", 88244, True, True], shared
     page.evaluate("delete navigator.share;delete navigator.canShare")
