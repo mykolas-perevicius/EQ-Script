@@ -100,7 +100,7 @@ function load(buf, title, button) {
   $("name").textContent = title;
   for (const el of [$("demo"), $("tone"), $("open")])
     pressed(el, el === button);
-  for (const b of bands) b.hz = Math.min(limit, b.hz);
+
   update();
 }
 $("demo").onclick = () =>
@@ -145,6 +145,9 @@ async function openFile(file) {
   $("file").value = "";
 }
 
+function audibleBands() {
+  return bands.map((b) => ({ ...b, hz: Math.min(b.hz, limit) }));
+}
 function requestRender() {
   if (busy) return;
   busy = true;
@@ -153,7 +156,12 @@ function requestRender() {
         source.getChannelData(i),
       )
     : null;
-  worker.postMessage({ source: channels, id: version, bands, rate: rate() });
+  worker.postMessage({
+    source: channels,
+    id: version,
+    bands: audibleBands(),
+    rate: rate(),
+  });
   newSource = false;
 }
 worker.onmessage = ({ data }) => {
@@ -203,7 +211,7 @@ function route() {
     gain = original ? (result?.dryGain ?? 1) : 1;
   // Preview edits immediately while the worker measures the whole track.
   if (!ready && !original) {
-    for (const b of bands) {
+    for (const b of audibleBands()) {
       const co = section(b, rate());
       // Native IIRs operate at the output device rate.
       const hw =
@@ -281,7 +289,7 @@ function choose(name) {
     ]
   ).map(([type, hz, gain, q = 1]) => ({
     type,
-    hz: Math.min(hz, limit),
+    hz,
     gain,
     q,
   }));
@@ -305,7 +313,8 @@ $("remove").onclick = () => {
 function select(i) {
   selected = i;
   const b = bands[i];
-  for (const id of ["type", "hz", "gain", "q"]) $(id).value = b[id];
+  for (const id of ["type", "hz", "gain", "q"])
+    $(id).value = id === "hz" ? Math.min(limit, b.hz) : b[id];
   $("gain").disabled = b.type.endsWith("pass");
   $("q").disabled = b.type.endsWith("shelf");
   document
@@ -403,7 +412,7 @@ function update() {
   select(selected);
   for (const el of $("presets").children)
     pressed(el, el.textContent === preset);
-  filters = bands.map((b) => section(b, rate()));
+  filters = audibleBands().map((b) => section(b, rate()));
   version++;
   $("save").disabled = true;
   $("status").textContent = "Matching…";
@@ -507,7 +516,7 @@ function draw() {
   fill.addColorStop(1, "#baff6600");
   c.fillStyle = fill;
   c.fill();
-  bands.forEach((b, i) => {
+  audibleBands().forEach((b, i) => {
     const el = $("points").children[i];
     el.style.left = xPos(b.hz) + "px";
     el.style.top = yPos(response(filters, b.hz, rate())) + "px";

@@ -1,6 +1,9 @@
 """Multiband equalizer. Frequencies in Hz, gains in dB."""
 
 import argparse
+import os
+import tempfile
+from itertools import combinations
 from pathlib import Path
 
 import numpy as np
@@ -60,6 +63,21 @@ def parse_band(value):
     return kind, hz, gain, q
 
 
+def save_outputs(outputs, rate):
+    """Stage both WAVs before replacing any destination, on its own filesystem."""
+    staged = []
+    try:
+        for target, data in outputs:
+            with tempfile.NamedTemporaryFile(dir=target.parent, delete=False) as temp:
+                staged.append((Path(temp.name), target))
+            sf.write(temp.name, data, rate, format="WAV", subtype="PCM_16")
+        for temp_path, target in staged:
+            os.replace(temp_path, target)
+    finally:
+        for temp_path, _ in staged:
+            temp_path.unlink(missing_ok=True)
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("input_file", type=Path)
@@ -81,15 +99,20 @@ def main():
     )
     args = parser.parse_args()
     paths = [args.input_file, args.output_file] + ([args.before] if args.before else [])
-    if len({p.resolve() for p in paths}) != len(paths):
+    if any(
+        a.resolve() == b.resolve()
+        or (a.exists() and b.exists() and os.path.samefile(a, b))
+        for a, b in combinations(paths, 2)
+    ):
         parser.error("choose distinct input and output files")
     bands = args.band or [("peak", args.peak_freq, args.gain_dB, args.q_factor)]
     try:
         samples, rate = sf.read(args.input_file, always_2d=True)
         dry, wet = process(samples, rate, bands, args.match or args.before)
+        outputs = [(args.output_file, wet)]
         if args.before:
-            sf.write(args.before, dry, rate, format="WAV", subtype="PCM_16")
-        sf.write(args.output_file, wet, rate, format="WAV", subtype="PCM_16")
+            outputs.append((args.before, dry))
+        save_outputs(outputs, rate)
     except (ValueError, RuntimeError, OSError) as error:
         parser.error(str(error))
 

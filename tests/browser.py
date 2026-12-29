@@ -1,7 +1,7 @@
 """Offline Chromium smoke test and sample-by-sample comparison with CLI."""
 
 import functools
-import shutil
+import os
 import subprocess
 import sys
 import tempfile
@@ -86,8 +86,8 @@ with (
     ) as server,
 ):
     threading.Thread(target=server.serve_forever, daemon=True).start()
-    browser = pw.chromium.launch(executable_path=shutil.which("chromium"))
-    page = browser.new_page(viewport={"width": 402, "height": 874})
+    browser = getattr(pw, os.environ.get("ENGINE", "chromium")).launch()
+    page = browser.new_page(has_touch=True, viewport={"width": 402, "height": 874})
     errors = []
     page.on("pageerror", lambda e: errors.append(str(e)))
     url = f"http://127.0.0.1:{server.server_port}/"
@@ -100,11 +100,19 @@ with (
     page.goto(url)
     page.set_default_timeout(10000)
     page.context.set_offline(True)
-    page.click("#play")
+    page.get_by_text("Clearer voice").click()
+    probe = Path(tmp) / "low.wav"
+    sf.write(probe, np.zeros(8000), 8000)
+    page.locator("#file").set_input_files(probe)
+    expect(page.locator("#name")).to_contain_text("low.wav")
+    page.click("#demo")
+    page.locator(".bands .band").nth(3).click()
+    assert page.input_value("#hz") == "9000", page.input_value("#hz")
+    page.tap("#play")
     page.click("#dry")
     page.click("#wet")
     page.click("#tone")
-    page.click("#play")
+    page.tap("#play")
     for name in ["Phone speaker", "Less boom", "Clearer voice", "Warmer"]:
         page.get_by_text(name).click()
     point = page.locator(".point").nth(2)
