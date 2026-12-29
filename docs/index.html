@@ -1,0 +1,141 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; worker-src blob:; img-src data:; connect-src 'none'"
+    />
+    <title>EQ Lab • Offline equalizer</title>
+    <link rel="icon" href="data:," />
+    <link rel="stylesheet" href="style.css" />
+  </head>
+  <body>
+    <main>
+      <header>
+        <h1>
+          <svg width="34" height="34" viewBox="0 0 34 34" aria-hidden="true">
+            <path
+              d="M3 14v6m7-12v18m7-23v28m7-20v12m7-9v6"
+              stroke="currentColor"
+              stroke-width="4"
+              stroke-linecap="round"
+            /></svg
+          >EQ Lab
+        </h1>
+        <span class="privacy"
+          ><svg viewBox="0 0 24 24">
+            <rect x="5" y="10" width="14" height="11" rx="3" />
+            <path d="M8 10V7a4 4 0 0 1 8 0v3" /></svg
+          >On device</span
+        >
+        <button id="save" class="accent">
+          <svg viewBox="0 0 24 24">
+            <path d="M12 3v12m-5-5 5 5 5-5M4 15v5h16v-5" /></svg
+          >Save WAV
+        </button>
+      </header>
+      <section class="player">
+        <div class="sources">
+          <button id="open">
+            <svg viewBox="0 0 24 24">
+              <path d="M12 16V4m-5 5 5-5 5 5M4 15v5h16v-5" /></svg
+            >Open file</button
+          ><small>or drop audio here</small
+          ><input id="file" type="file" accept="audio/*" hidden />
+          <div class="tabs">
+            <button id="demo">Demo loop</button><button id="tone">Tone</button>
+          </div>
+        </div>
+        <div class="transport">
+          <button id="play" aria-label="Play"><span></span></button>
+          <div class="track">
+            <div class="meta">
+              <strong id="name"></strong><small id="time"></small>
+            </div>
+            <div class="wave">
+              <canvas id="wave"></canvas
+              ><input
+                id="seek"
+                type="range"
+                min="0"
+                max="1"
+                step=".001"
+                value="0"
+                aria-label="Seek"
+              />
+            </div>
+          </div>
+          <div class="compare">
+            <div class="tabs">
+              <button id="dry">A · Original</button
+              ><button id="wet">B · EQ</button>
+            </div>
+            <small id="status" role="status"></small>
+          </div>
+        </div>
+      </section>
+      <div class="presets">
+        <small>Presets</small>
+        <div id="presets"></div>
+        <button id="reset">↺ Reset</button>
+      </div>
+      <section class="panel">
+        <div class="title">
+          <h2>Equalizer</h2>
+          <label
+            ><input type="checkbox" id="spectrum" checked /> Spectrum</label
+          >
+        </div>
+        <div id="plot">
+          <canvas
+            id="graph"
+            aria-label="EQ response in decibels by frequency"
+          ></canvas>
+          <div id="points"></div>
+        </div>
+        <div class="editor">
+          <div class="bands" id="bands"></div>
+          <label
+            >Filter<select id="type">
+              <option value="peak">Peak</option>
+              <option value="lowshelf">Low shelf</option>
+              <option value="highshelf">High shelf</option>
+              <option value="highpass">High pass</option>
+              <option value="lowpass">Low pass</option>
+            </select></label
+          >
+          <label
+            >Freq. (Hz)<input type="number" id="hz" step="1" min="20"
+          /></label>
+          <label
+            >Gain (dB)<input
+              type="number"
+              id="gain"
+              step=".1"
+              min="-12"
+              max="12"
+          /></label>
+          <label
+            >Q<input type="number" id="q" min=".1" max="20" step=".01"
+          /></label>
+          <button
+            id="remove"
+            aria-label="Remove selected band"
+            title="Remove selected band"
+          >
+            <svg viewBox="0 0 24 24">
+              <path d="M3 6h18M9 6V3h6v3M6 6l1 15h10l1-15M10 10v7m4-7v7" />
+            </svg>
+          </button>
+        </div>
+      </section>
+      <footer>
+        Drag a point or focus it and use arrow keys. Shift for larger steps.
+      </footer>
+    </main>
+    <script src="dsp.js"></script>
+    <script src="app.js"></script>
+  </body>
+</html>
