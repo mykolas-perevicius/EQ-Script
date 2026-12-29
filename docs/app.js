@@ -33,7 +33,9 @@ const presets = {
 };
 const clamp = (x, min, max) => Math.min(max, Math.max(min, x));
 const pressed = (el, on) => el.setAttribute("aria-pressed", on);
-let ctx,
+let micAnalyser = null,
+  pinching = false,
+  ctx,
   analyser,
   source,
   result,
@@ -91,6 +93,7 @@ function generate(tone) {
 
 function load(buf, title, button) {
   stop();
+  $("suggestion").hidden = true;
   offset = 0;
   source = buf;
   const raw = buf.getChannelData(0);
@@ -124,25 +127,29 @@ document.ondrop = (e) => {
   document.body.className = "";
   openFile(e.dataTransfer.files[0]);
 };
+async function decode(file) {
+  const bytes = await file.arrayBuffer(),
+    view = new DataView(bytes);
+  // Decode WAV at its native rate even on hardware set to a different rate.
+  let sr = 48000;
+  if (view.getUint32(8) === 0x57415645) {
+    for (let p = 12; p + 8 <= bytes.byteLength;) {
+      if (view.getUint32(p) === 0x666d7420) {
+        sr = view.getUint32(p + 12, true);
+        break;
+      }
+      const len = view.getUint32(p + 4, true);
+      p += 8 + len + (len % 2);
+    }
+  }
+  const buf = await new OfflineAudioContext(2, 1, sr).decodeAudioData(bytes);
+  if (buf.numberOfChannels > 2) throw Error();
+  return buf;
+}
 async function openFile(file) {
   if (!file) return;
   try {
-    const bytes = await file.arrayBuffer(),
-      view = new DataView(bytes);
-    // Decode WAV at its native rate even on hardware set to a different rate.
-    let sr = 48000;
-    if (view.getUint32(8) === 0x57415645) {
-      for (let p = 12; p + 8 <= bytes.byteLength;) {
-        if (view.getUint32(p) === 0x666d7420) {
-          sr = view.getUint32(p + 12, true);
-          break;
-        }
-        const len = view.getUint32(p + 4, true);
-        p += 8 + len + (len % 2);
-      }
-    }
-    const buf = await new OfflineAudioContext(2, 1, sr).decodeAudioData(bytes);
-    if (buf.numberOfChannels > 2) throw Error();
+    const buf = await decode(file);
     load(buf, file.name + " · " + buf.sampleRate / 1000 + " kHz", $("open"));
   } catch {
     alert("Cannot decode this file. Try a mono or stereo PCM WAV.");
@@ -377,7 +384,7 @@ function rebuild() {
         el.setPointerCapture(e.pointerId);
       };
       el.onpointermove = (e) => {
-        if (!el.hasPointerCapture(e.pointerId)) return;
+        if (pinching || !el.hasPointerCapture(e.pointerId)) return;
         const rect = $("plot").getBoundingClientRect();
         b.hz = Math.round(
           freq(clamp((e.clientX - rect.left - left) / width, 0, 1)),
@@ -447,6 +454,7 @@ for (const id of ["type", "gain", "hz", "q"])
 let filters = [];
 function update() {
   if (!bands.length) return;
+  document.dispatchEvent(new Event("eqchange"));
   select(selected);
   for (const el of $("presets").children)
     pressed(el, el.textContent === preset);
@@ -523,8 +531,8 @@ function draw() {
       last = x;
     }
   }
-  if (playing && analyser && $("spectrum").checked) {
-    analyser.getByteFrequencyData(bins);
+  if ((micAnalyser || (playing && analyser)) && $("spectrum").checked) {
+    (micAnalyser || analyser).getByteFrequencyData(bins);
     const grad = c.createLinearGradient(0, topPad, 0, bottom);
     grad.addColorStop(0, "#91caffaa");
     grad.addColorStop(1, "#6296e125");
@@ -586,7 +594,7 @@ function frame() {
     $("spectrum").checked,
     playing,
   ].join();
-  if (!playing && key === lastFrame) return;
+  if (!playing && !micAnalyser && key === lastFrame) return;
   lastFrame = key;
   const t = position(),
     fraction = t / source.duration;
@@ -624,7 +632,10 @@ function unlock() {
     ceiling.curve = new Float32Array([-0.99, 0, 0.99]);
     analyser.connect(ceiling).connect(ctx.destination);
   }
-  ctx.resume();
+  ctx.resume().catch(() => {
+    $("notice").textContent = "Tap Play to resume audio.";
+    stop();
+  });
   ctx.onstatechange = () => {
     if (ctx.state === "interrupted" || ctx.state === "suspended") stop();
   };

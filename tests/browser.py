@@ -11,6 +11,7 @@ from pathlib import Path
 
 import numpy as np
 import soundfile as sf
+from features import features
 from long_file import benchmark
 from playwright.sync_api import expect, sync_playwright
 
@@ -109,7 +110,11 @@ with (
     page.click("#demo")
     page.locator(".bands .band").nth(3).click()
     assert page.input_value("#hz") == "9000", page.input_value("#hz")
+    assert page.evaluate("!ctx && !micAnalyser")
     page.tap("#play")
+    page.wait_for_function(
+        "()=>ctx.state==='running' && bins.some(x=>x>0)", timeout=8000
+    )
     print(
         "audio",
         page.evaluate(
@@ -138,6 +143,7 @@ with (
     page.mouse.up()
     assert float(page.input_value("#hz")) > 1800
     assert page.evaluate("document.documentElement.scrollWidth") <= 402
+    features(page, Path(tmp))
     for sr, n in [(22050, 2), (44100, 1), (48000, 2)]:
         check(page, Path(tmp), sr, n)
     page.get_by_text("Warmer").click()

@@ -36,6 +36,77 @@
           >Save WAV
         </button>
       </header>
+      <nav aria-label="Tools">
+        <button id="game">
+          <svg viewBox="0 0 24 24">
+            <path
+              d="M3 15v-3a9 9 0 0 1 18 0v3M3 14h4v6H5q-2 0-2-2zm18 0h-4v6h2q2 0 2-2z"
+            /></svg
+          >Ear game
+        </button>
+        <button id="match">
+          <svg viewBox="0 0 24 24">
+            <path
+              d="M4 4v6m0 5v5m8-16v11m0 4v1m8-16v2m0 5v9M1 12h6m2 5h6m2-9h6"
+            /></svg
+          >Match
+        </button>
+        <button id="mic" aria-pressed="false">
+          <svg viewBox="0 0 24 24">
+            <rect x="9" y="2" width="6" height="13" rx="3" />
+            <path d="M5 11a7 7 0 0 0 14 0M12 18v4" /></svg
+          >Mic
+        </button>
+        <button id="undo" disabled>↶ Undo</button
+        ><button id="link">
+          <svg viewBox="0 0 24 24">
+            <path
+              d="M10 8l4-4a5 5 0 1 1 7 7l-4 4M14 16l-4 4a5 5 0 1 1-7-7l4-4M8 16l8-8"
+            /></svg
+          >Link
+        </button>
+      </nav>
+      <div id="notice" role="status"></div>
+      <div id="sharing" hidden>
+        <label>Preset only · no audio<input readonly id="address" /></label
+        ><button id="copy">Copy</button>
+      </div>
+      <input id="reference" type="file" accept="audio/*" hidden />
+      <section id="suggestion" hidden>
+        <div class="row">
+          <strong>Reference match</strong
+          ><button id="dismiss" aria-label="Close match">×</button>
+        </div>
+        <p id="warning" role="status"></p>
+        <label
+          >Strength <output id="percent">65%</output
+          ><input
+            type="range"
+            id="strength"
+            min="0"
+            max="100"
+            value="65" /></label
+        ><button class="accent" id="apply">Apply bands</button>
+      </section>
+      <dialog id="round" aria-labelledby="question">
+        <div class="row">
+          <strong id="level"></strong
+          ><button id="close" aria-label="Close game">×</button>
+        </div>
+        <h2 id="question">Where’s the boost?</h2>
+        <p>Compare the same beat, then choose the frequency that changed.</p>
+        <div id="pulse" aria-hidden="true"></div>
+        <div class="row listen">
+          <button id="plain">A · Original</button
+          ><button id="hiddenEQ">B · Changed</button>
+        </div>
+        <div id="answers"></div>
+        <p id="feedback" role="status"></p>
+        <div class="row">
+          <span id="score"></span
+          ><button id="next" class="accent" disabled>Next round →</button>
+        </div>
+      </dialog>
       <section class="player">
         <div class="sources">
           <button id="open">
@@ -132,10 +203,13 @@
         </div>
       </section>
       <footer>
-        Drag a point or focus it and use arrow keys. Shift for larger steps.
+        Drag or use arrow keys. Pinch the graph to adjust Q. Use Shift for
+        larger steps.<br />On iPhone, choose Save to Files. If playback is
+        silent, turn off Silent Mode.
       </footer>
     </main>
     <script src="dsp.js"></script>
     <script src="app.js"></script>
+    <script src="tools.js"></script>
   </body>
 </html>

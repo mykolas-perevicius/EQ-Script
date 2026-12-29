@@ -22,5 +22,11 @@ jobs:
           python-version: '3.12'
       - run: python -m pip install -r requirements.txt playwright psutil
       - run: python -m playwright install --with-deps "$ENGINE"
+      - name: Start virtual audio output
+        run: |
+          sudo apt-get install -y pulseaudio
+          pulseaudio --start --exit-idle-time=-1
+          pactl load-module module-null-sink sink_name=eqtest
+          pactl set-default-sink eqtest
       - run: python -m unittest discover -s tests
       - run: python -u tests/browser.py

@@ -432,3 +432,155 @@ body.drag main {
     appearance: none;
   }
 }
+[hidden] {
+  display: none !important;
+}
+nav,
+.row,
+#sharing,
+#suggestion label {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+nav {
+  margin: -6px 0 14px;
+}
+nav button {
+  background: #171a1d;
+  font-weight: 500;
+}
+#game,
+#level,
+#score {
+  color: var(--lime);
+}
+#undo {
+  margin-left: auto;
+}
+#notice:not(:empty),
+#sharing,
+#suggestion {
+  margin: 0 0 14px;
+  padding: 14px;
+  color: #d7dfe6;
+  border-radius: 14px;
+  background: #20262a;
+}
+#sharing label,
+#suggestion input {
+  flex: 1;
+  min-width: 0;
+}
+#address {
+  display: block;
+  width: 100%;
+  margin-top: 6px;
+  border: 0;
+  padding: 8px;
+  font-size: 16px;
+}
+#mic[aria-pressed="true"],
+#warning.warn {
+  color: #ffb685;
+  border-color: #ffb685;
+}
+#suggestion label {
+  margin-bottom: 14px;
+  font-size: 15px;
+}
+#strength {
+  accent-color: var(--lime);
+}
+#plot {
+  touch-action: none;
+}
+dialog {
+  width: min(450px, 94%);
+  padding: 22px;
+  border: 1px solid #394043;
+  border-radius: 22px;
+  background: #171b1e;
+  color: white;
+}
+dialog::backdrop {
+  background: #060809ce;
+  backdrop-filter: blur(5px);
+}
+.row {
+  justify-content: space-between;
+}
+dialog h2 {
+  font-size: 26px;
+  margin-top: 18px;
+}
+dialog p,
+#warning {
+  line-height: 1.45;
+  color: #bac2c8;
+}
+#level {
+  font: 600 13px monospace;
+  letter-spacing: 1px;
+}
+#pulse {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  height: 120px;
+  background: radial-gradient(ellipse, #27352a, transparent 70%);
+}
+#pulse i {
+  width: 4px;
+  border-radius: 4px;
+  background: linear-gradient(#c2fc68, #60d7bd);
+}
+.listen button {
+  flex: 1;
+  color: var(--lime);
+  border-color: #536040;
+  padding: 0 6px;
+}
+#answers {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+  margin-top: 22px;
+}
+#answers button {
+  padding: 0;
+  height: 48px;
+}
+#answers .correct {
+  opacity: 1;
+  color: var(--lime);
+  border-color: var(--lime);
+}
+#feedback {
+  min-height: 42px;
+}
+@media (max-width: 680px) {
+  nav {
+    gap: 4px;
+    justify-content: space-between;
+    margin: 0 0 10px;
+  }
+  nav button {
+    font-size: 12px;
+    padding: 0 6px;
+    gap: 4px;
+    height: 38px;
+  }
+  nav svg:not(h1 svg) {
+    width: 15px;
+  }
+  #undo {
+    margin: 0;
+  }
+}
+@media (max-width: 380px) {
+  nav svg {
+    display: none;
+  }
+}
