@@ -40,6 +40,9 @@ def blind_test(page):
     for i in range(10):
         for j in [0, 1, 2]:
             page.locator("#listen button").nth(j).tap()
+            page.wait_for_timeout(
+                90
+            )  # Let each 44 ms switch finish before tapping again.
             if i == 0 and j == 0:
                 page.wait_for_function(
                     "()=>ctx.state==='running' && ctx.currentTime>.08"

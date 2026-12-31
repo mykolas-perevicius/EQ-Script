@@ -1,6 +1,6 @@
 # EQ Lab
 
-Open `docs/index.html` with the other four files alongside it, or run
+Open `docs/index.html` with the other six files alongside it, or run
 `python -m http.server 8765 --bind 127.0.0.1 --directory docs` and visit
 http://127.0.0.1:8765/. No build, remote fonts, telemetry, or uploads.
 The two WAVs with unconfirmed provenance were removed in an ordinary commit.
@@ -47,11 +47,62 @@ in memory. A single sustained sine may sound unchanged after matching.
   Save WAV opens the native share sheet on devices supporting file
   sharing. Choose Save to Files. Other browsers download the WAV.
 
+## Blind test
+
+Seek to a passage and open **Blind test**. The test uses up to eight seconds
+starting at the playhead, backing up near the end to fill the loop. Playback
+waits for a tap on A, B or X. Listen to all three before choosing X is A or
+X is B. Each of ten trials independently randomizes the order of the original
+and EQ and the identity of X. Scores appear only after the last guess.
+
+Both versions come from the same frames of the source and the finished
+render. Both get 15 ms tapered loop edges, equal RMS across all channels and
+a shared 0.95 peak ceiling. This controls level, though two spectra at equal
+RMS can still sound different in loudness. Both loops run on the same clock.
+Even switching to the same sound fades down for 18 ms, holds silence for
+8 ms and fades up for 18 ms. There is no live meter, visible answer key,
+persistent trial record or interim feedback. Closing the test, leaving the
+tab or changing the EQ discards the session. This is a listening test, not
+protection against someone instrumenting their own browser.
+
+For k correct answers, the result is the exact probability of k or more
+successes in ten independent fair guesses, the sum of C(10,i) for i from
+k through 10 divided by 1,024. For example, 8/10 gives 56/1,024 (5.46875%).
+This assumes one fixed session. Repeating until a good result changes the
+odds.
+
+## EQ files
+
+**Export EQ** saves the audible curve at the current sample rate. Equalizer
+APO and AutoEq's ParametricEQ.txt use the same numbered text syntax.
+The supported subset is a Preamp line followed by one to six enabled PK,
+LSC, HSC, LPQ or HPQ filters in order. Shelves use Q 0.7071 (slope 1).
+The plain list is CSV with a preamp row and named columns. For example,
+
+```csv
+preamp_db,-4.1
+type,frequency_hz,gain_db,q
+peak,1200,4,1
+```
+
+The preamp attenuates the greater of the measured unscaled file peak and
+the maximum combined sine gain on a 65,537-point frequency sweep, with a
+0.1 dB margin rounded toward more attenuation. A more conservative imported
+preamp is retained for that curve. Arbitrary transients in a different file,
+resampling and intersample peaks can still overload. Check levels when
+changing material. The plotted response is before the constant preamp.
+
+**Import EQ** validates the entire file before replacing the curve. It
+accepts these two text layouts and CSV up to 16 KiB, with the editor's
+frequency, gain and Q limits. Unsupported commands and GraphicEQ tables
+are rejected. Browser playback keeps its own RMS matching and peak protection.
+Undo restores the previous curve.
+
 ## Python
 
 Install with `python -m pip install -r requirements.txt`. Use a local
 file supported by SoundFile. The output is PCM16 WAV at the input rate.
-All three paths must be distinct, including hard links. Outputs are staged
+All three paths must be distinct, including hard links and symlink aliases. Outputs are staged
 in their destination directories before replacement. Each rename is atomic
 individually. Two files cannot be replaced as a single transaction.
 
@@ -145,6 +196,13 @@ hardware resampling and the transient live preview.
 Tests use generated audio, a synthetic microphone stream, touch taps,
 a simulated two-pointer pinch and a stand-in share sheet. Linux WebKit
 does not reproduce iOS audio routing, system permissions or the Files app.
+
+The ABX test harness supplies known choices in a separate tab and inspects
+the audio schedules, levels, hidden state and binomial score. The file tests
+independently parse the actual downloads with Python, evaluate the cascade
+with SciPy and compare the response before preamp on 4,096 logarithmically
+spaced frequencies (0.1 dB tolerance). They also check the preamp, reimport
+the files and try malformed inputs.
 
 The long-file check generates ten minutes of stereo PCM16 at 44.1 kHz.
 It times file selection through a ready-to-save WAV with Warmer, samples

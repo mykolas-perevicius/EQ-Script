@@ -14,7 +14,6 @@
     auto: "EQ-Lab ParametricEQ.txt",
     plain: "EQ-Lab.csv",
   };
-  let imported = null;
   function preamp() {
     // Search on the bilinear transform's frequency axis, including peaks near
     // Nyquist. Reserve 0.1 dB beyond the larger of response and actual file peak.
@@ -24,9 +23,7 @@
       max = Math.max(max, response(filters, hz, rate()));
     }
     const safe = -Math.ceil((max + 0.1) * 100) / 100;
-    return imported?.curve === JSON.stringify(bands)
-      ? Math.min(safe, imported.db)
-      : safe;
+    return Math.min(safe, filePreamp?.db ?? 0);
   }
   function normalized(b) {
     return {
@@ -40,6 +37,8 @@
     const rows = plain
       ? ["preamp_db," + db, header]
       : ["Preamp: " + db + " dB"];
+    if (format === "apo")
+      rows.push("# EQ Lab reference rate: " + rate() + " Hz");
     audibleBands()
       .map(normalized)
       .forEach(({ type, hz, gain, q }, i) => {
@@ -130,6 +129,7 @@
     revision,
     request = 0;
   function open(exporting) {
+    request++;
     revision = version;
     $("exchangeTitle").textContent = exporting ? "Export EQ" : "Import EQ";
     $("imports").hidden = exporting;
@@ -145,7 +145,7 @@
   };
   $("importEQ").onclick = () => open(false);
   $("dismissEQ").onclick = () => dialog.close();
-  dialog.addEventListener("close", () => request++);
+
   for (const el of $("exports").querySelectorAll("button"))
     el.onclick = () => {
       if (revision !== version) return dialog.close();
@@ -164,6 +164,7 @@
     const file = e.target.files[0];
     e.target.value = "";
     if (!file) return;
+    $("problem").textContent = "";
     const id = ++request;
     try {
       if (file.size > 16384) fail("EQ files must be 16 KiB or smaller.");
@@ -172,7 +173,7 @@
       if (revision !== version) fail("Audio or EQ changed. Reopen Import EQ.");
       const parsed = parse(text);
       // Commit only after validating every row.
-      imported = { curve: JSON.stringify(parsed.curve), db: parsed.db };
+      filePreamp = { curve: JSON.stringify(parsed.curve), db: parsed.db };
       bands = parsed.curve;
       selected = 0;
       preset = null;

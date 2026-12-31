@@ -1,7 +1,8 @@
 // One undo step per gesture, including a two-finger Q adjustment.
 const historyStack = [];
+let filePreamp = null;
 function snapshot() {
-  return JSON.stringify({ bands, preset, selected });
+  return JSON.stringify({ bands, preset, selected, filePreamp });
 }
 let previous = snapshot(),
   gesture = false,
@@ -11,6 +12,9 @@ function beginGesture() {
   gesture = true;
 }
 document.addEventListener("eqchange", () => {
+  // An imported headroom setting belongs only to the imported curve.
+  if (filePreamp && filePreamp.curve !== JSON.stringify(bands))
+    filePreamp = null;
   const now = snapshot();
   if (now === previous) return;
   if (!gesture || !remembered) {
@@ -25,7 +29,7 @@ document.addEventListener("eqchange", () => {
 $("undo").onclick = () => {
   if (!historyStack.length) return;
   previous = historyStack.pop();
-  ({ bands, preset, selected } = JSON.parse(previous));
+  ({ bands, preset, selected, filePreamp } = JSON.parse(previous));
   $("undo").disabled = !historyStack.length;
   rebuild();
 };

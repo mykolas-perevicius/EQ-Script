@@ -44,6 +44,7 @@
   }
   function pair() {
     const length = Math.min(source.length, rate() * 8);
+    if (length < rate() * 0.05) return null;
     const first = Math.min(Math.floor(offset * rate()), source.length - length);
     const clips = [source, result.buf].map((buf) =>
       excerpt(buf, first, length),
@@ -79,7 +80,6 @@
     current = -1,
     available = 0;
   function start() {
-    const at = ctx.currentTime + 0.025;
     paths = clips.map((audio) => {
       const node = ctx.createBufferSource(),
         gain = ctx.createGain();
@@ -90,6 +90,7 @@
       return { node, param: gain.gain };
     });
     // Both signals always run at the same sample position.
+    const at = ctx.currentTime + 0.025;
     paths.forEach(({ node }) => node.start(at));
     available = at;
   }
@@ -123,6 +124,8 @@
     (el, i) =>
       (el.onclick = () => {
         unlock();
+        // Bound the automation backlog even with key repeat or a stalled clock.
+        if (paths.length && available > ctx.currentTime + 0.15) return;
         if (!paths.length) start();
         switchTo(order ^ (i === 2 ? key : i));
         heard |= 1 << i;
@@ -164,7 +167,7 @@
     clips = pair();
     if (!clips) {
       $("notice").textContent =
-        "Choose a non-silent passage for the blind test.";
+        "Choose a non-silent passage of at least 50 ms.";
       return;
     }
     hits = completed = 0;

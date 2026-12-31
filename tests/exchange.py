@@ -13,7 +13,7 @@ from audio_peak_eq import coefficients
 
 def read(path, rate):
     """Read actual downloads independently of the browser's parser."""
-    lines = path.read_text().splitlines()
+    lines = [row for row in path.read_text().splitlines() if not row.startswith("#")]
     sections = []
     if path.suffix == ".csv":
         pre = float(lines[0].split(",")[1])
@@ -99,3 +99,47 @@ def exchange(page, root, rate):
         expect(page.locator("#problem")).to_contain_text("EQ unchanged")
         assert page.evaluate("[snapshot(),version,historyStack.length]") == before
     page.tap("#dismissEQ")
+
+
+def stress(page, root):
+    # Close a slow read and reopen. A late valid file must not beat a rejected file.
+    page.tap("#importEQ")
+    page.evaluate("""()=>{
+        const text = File.prototype.text
+        File.prototype.text = function(){
+            if(this.name!=='slow.txt')return text.call(this)
+            return new Promise(resolve=>{window.release=()=>resolve('Preamp: -12 dB\\nFilter 1: ON PK Fc 500 Hz Gain 1 dB Q 1')})
+        }
+    }""")
+    picker = page.locator("#eqFile")
+    original = page.evaluate("snapshot()")
+    picker.set_input_files(
+        {"name": "slow.txt", "mimeType": "text/plain", "buffer": b"slow"}
+    )
+    page.wait_for_function("()=>typeof window.release==='function'")
+    page.tap("#dismissEQ")
+    page.tap("#importEQ")
+    picker.set_input_files(
+        {"name": "bad.txt", "mimeType": "text/plain", "buffer": b"bad"}
+    )
+    expect(page.locator("#problem")).to_contain_text("EQ unchanged")
+    page.evaluate("window.release()")
+    assert page.evaluate("snapshot()") == original
+    # Extreme coincident peaks just below the editor's upper bound.
+    data = "preamp_db,-1\ntype,frequency_hz,gain_db,q\n" + "peak,19999.75,12,20\n" * 6
+    picker.set_input_files(
+        {"name": "peaks.csv", "mimeType": "text/csv", "buffer": data.encode()}
+    )
+    expect(page.locator("#exchange")).not_to_be_visible()
+    page.tap("#exportEQ")
+    with page.expect_download() as dl:
+        page.tap('[data-format="apo"]')
+    path = root / "peak-test.txt"
+    dl.value.save_as(path)
+    pre, sos = read(path, 48000)
+    peak = 20 * np.log10(abs(sosfreqz(sos, worN=[19999.75], fs=48000)[1][0]))
+    print("Narrow boost", peak, "dB, preamp", pre)
+    assert abs(peak - 72) < 0.001 and pre + peak <= 0
+    page.tap("#dismissEQ")
+    page.tap("#undo")
+    assert page.evaluate("snapshot()") == original

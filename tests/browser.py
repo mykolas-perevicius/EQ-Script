@@ -12,7 +12,7 @@ from pathlib import Path
 import numpy as np
 import soundfile as sf
 from blind import blind_test
-from exchange import exchange
+from exchange import exchange, stress
 from features import features
 from long_file import benchmark
 from playwright.sync_api import expect, sync_playwright
@@ -98,7 +98,7 @@ with (
     errors = []
     page.on("pageerror", lambda e: (print(e), errors.append(str(e))))
     url = f"http://127.0.0.1:{server.server_port}/"
-    page.on(
+    context.on(
         "request",
         lambda req: (
             None if req.url.startswith((url, "blob:")) else errors.append(req.url)
@@ -174,6 +174,7 @@ with (
     for sr, n in [(22050, 2), (44100, 1), (48000, 2)]:
         check(page, Path(tmp), sr, n)
         exchange(page, Path(tmp), sr)
+    stress(page, Path(tmp))
     page.get_by_text("Warmer").click()
     benchmark(page, Path(tmp))
     browser.close()
