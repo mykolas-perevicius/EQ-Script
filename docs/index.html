@@ -1,0 +1,267 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; worker-src blob:; img-src data:; connect-src 'none'"
+    />
+    <title>EQ Lab • Offline equalizer</title>
+    <link rel="icon" href="data:," />
+    <link rel="stylesheet" href="style.css" />
+  </head>
+  <body>
+    <main>
+      <header>
+        <h1>
+          <svg width="34" height="34" viewBox="0 0 34 34" aria-hidden="true">
+            <path
+              d="M3 14v6m7-12v18m7-23v28m7-20v12m7-9v6"
+              stroke="currentColor"
+              stroke-width="4"
+              stroke-linecap="round"
+            /></svg
+          >EQ Lab
+        </h1>
+        <span class="privacy"
+          ><svg viewBox="0 0 24 24">
+            <rect x="5" y="10" width="14" height="11" rx="3" />
+            <path d="M8 10V7a4 4 0 0 1 8 0v3" /></svg
+          >On device</span
+        >
+        <button id="save" class="accent">
+          <svg viewBox="0 0 24 24">
+            <path d="M12 3v12m-5-5 5 5 5-5M4 15v5h16v-5" /></svg
+          >Save WAV
+        </button>
+      </header>
+      <nav aria-label="Tools">
+        <button id="game">
+          <svg viewBox="0 0 24 24">
+            <path
+              d="M3 15v-3a9 9 0 0 1 18 0v3M3 14h4v6H5q-2 0-2-2zm18 0h-4v6h2q2 0 2-2z"
+            /></svg
+          >Ear game
+        </button>
+        <button id="match">
+          <svg viewBox="0 0 24 24">
+            <path
+              d="M4 4v6m0 5v5m8-16v11m0 4v1m8-16v2m0 5v9M1 12h6m2 5h6m2-9h6"
+            /></svg
+          >Match
+        </button>
+        <button id="mic" aria-pressed="false">
+          <svg viewBox="0 0 24 24">
+            <rect x="9" y="2" width="6" height="13" rx="3" />
+            <path d="M5 11a7 7 0 0 0 14 0M12 18v4" /></svg
+          >Mic
+        </button>
+        <button id="undo" disabled>↶ Undo</button
+        ><button id="link">
+          <svg viewBox="0 0 24 24">
+            <path
+              d="M10 8l4-4a5 5 0 1 1 7 7l-4 4M14 16l-4 4a5 5 0 1 1-7-7l4-4M8 16l8-8"
+            /></svg
+          >Link
+        </button>
+      </nav>
+      <div class="actions">
+        <button id="blind" disabled>Blind test</button>
+        <button id="importEQ">Import EQ</button>
+        <button id="exportEQ" disabled>Export EQ</button>
+      </div>
+      <dialog id="abx" aria-labelledby="abxTitle">
+        <div class="row">
+          <strong id="progress"></strong
+          ><button id="leave" aria-label="Close blind test">×</button>
+        </div>
+        <h2 id="abxTitle">Which one matches X?</h2>
+        <div id="trial">
+          <p>
+            A and B are the original and EQ in random order. Tap each to listen.
+            Switch as often as you like.
+          </p>
+          <div class="row" id="listen">
+            <button>A</button><button>B</button><button>X</button>
+          </div>
+          <p id="clip"></p>
+          <div class="row" id="guess">
+            <button>X is A</button><button>X is B</button>
+          </div>
+        </div>
+        <p id="verdict" role="status"></p>
+      </dialog>
+      <dialog id="exchange" aria-labelledby="exchangeTitle">
+        <div class="row">
+          <h2 id="exchangeTitle"></h2>
+          <button id="dismissEQ" aria-label="Close EQ files">×</button>
+        </div>
+        <div id="exports">
+          <p id="headroom"></p>
+          <button data-format="apo">Equalizer APO · TXT</button>
+          <button data-format="plain">Parametric list · CSV</button>
+          <button data-format="auto">AutoEq · ParametricEQ.txt</button>
+        </div>
+        <div id="imports">
+          <p>
+            Open a parametric TXT or CSV file. A valid file replaces your bands.
+            Undo restores them.
+          </p>
+          <input
+            type="file"
+            id="eqFile"
+            accept=".txt,.csv,text/plain,text/csv"
+          />
+          <p id="problem" role="alert"></p>
+        </div>
+      </dialog>
+      <div id="notice" role="status"></div>
+      <div id="sharing" hidden>
+        <label>Preset only · no audio<input readonly id="address" /></label
+        ><button id="copy">Copy</button>
+      </div>
+      <input id="reference" type="file" accept="audio/*" hidden />
+      <section id="suggestion" hidden>
+        <div class="row">
+          <strong>Reference match</strong
+          ><button id="dismiss" aria-label="Close match">×</button>
+        </div>
+        <p id="warning" role="status"></p>
+        <label
+          >Strength <output id="percent">65%</output
+          ><input
+            type="range"
+            id="strength"
+            min="0"
+            max="100"
+            value="65" /></label
+        ><button class="accent" id="apply">Apply bands</button>
+      </section>
+      <dialog id="round" aria-labelledby="question">
+        <div class="row">
+          <strong id="level"></strong
+          ><button id="close" aria-label="Close game">×</button>
+        </div>
+        <h2 id="question">Where’s the boost?</h2>
+        <p>Compare the same beat, then choose the frequency that changed.</p>
+        <div id="pulse" aria-hidden="true"></div>
+        <div class="row listen">
+          <button id="plain">A · Original</button
+          ><button id="hiddenEQ">B · Changed</button>
+        </div>
+        <div id="answers"></div>
+        <p id="feedback" role="status"></p>
+        <div class="row">
+          <span id="score"></span
+          ><button id="next" class="accent" disabled>Next round →</button>
+        </div>
+      </dialog>
+      <section class="player">
+        <div class="sources">
+          <button id="open">
+            <svg viewBox="0 0 24 24">
+              <path d="M12 16V4m-5 5 5-5 5 5M4 15v5h16v-5" /></svg
+            >Open file</button
+          ><small>or drop audio here</small
+          ><input id="file" type="file" accept="audio/*" hidden />
+          <div class="tabs">
+            <button id="demo">Demo loop</button><button id="tone">Tone</button>
+          </div>
+        </div>
+        <div class="transport">
+          <button id="play" aria-label="Play"><span></span></button>
+          <div class="track">
+            <div class="meta">
+              <strong id="name"></strong><small id="time"></small>
+            </div>
+            <div class="wave">
+              <canvas id="wave"></canvas
+              ><input
+                id="seek"
+                type="range"
+                min="0"
+                max="1"
+                step=".001"
+                value="0"
+                aria-label="Seek"
+              />
+            </div>
+          </div>
+          <div class="compare">
+            <div class="tabs">
+              <button id="dry">A · Original</button
+              ><button id="wet">B · EQ</button>
+            </div>
+            <small id="status" role="status"></small>
+          </div>
+        </div>
+      </section>
+      <div class="presets">
+        <small>Presets</small>
+        <div id="presets"></div>
+        <button id="reset">↺ Reset</button>
+      </div>
+      <section class="panel">
+        <div class="title">
+          <h2>Equalizer</h2>
+          <label
+            ><input type="checkbox" id="spectrum" checked /> Spectrum</label
+          >
+        </div>
+        <div id="plot">
+          <canvas
+            id="graph"
+            aria-label="EQ response in decibels by frequency"
+          ></canvas>
+          <div id="points"></div>
+        </div>
+        <div class="editor">
+          <div class="bands" id="bands"></div>
+          <label
+            >Filter<select id="type">
+              <option value="peak">Peak</option>
+              <option value="lowshelf">Low shelf</option>
+              <option value="highshelf">High shelf</option>
+              <option value="highpass">High pass</option>
+              <option value="lowpass">Low pass</option>
+            </select></label
+          >
+          <label
+            >Freq. (Hz)<input type="number" id="hz" step="1" min="20"
+          /></label>
+          <label
+            >Gain (dB)<input
+              type="number"
+              id="gain"
+              step=".1"
+              min="-12"
+              max="12"
+          /></label>
+          <label
+            >Q<input type="number" id="q" min=".1" max="20" step=".01"
+          /></label>
+          <button
+            id="remove"
+            aria-label="Remove selected band"
+            title="Remove selected band"
+          >
+            <svg viewBox="0 0 24 24">
+              <path d="M3 6h18M9 6V3h6v3M6 6l1 15h10l1-15M10 10v7m4-7v7" />
+            </svg>
+          </button>
+        </div>
+      </section>
+      <footer>
+        Drag or use arrow keys. Pinch the graph to adjust Q. Use Shift for
+        larger steps.<br />On iPhone, choose Save to Files. If playback is
+        silent, turn off Silent Mode.
+      </footer>
+    </main>
+    <script src="dsp.js"></script>
+    <script src="app.js"></script>
+    <script src="tools.js"></script>
+    <script src="abx.js"></script>
+    <script src="exchange.js"></script>
+  </body>
+</html>
