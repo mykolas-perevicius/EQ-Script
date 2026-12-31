@@ -42,6 +42,18 @@ class Safety(unittest.TestCase):
                     eq.main()
                 self.assertEqual(original, [p.read_bytes() for p in self.paths])
 
+    def test_dangling_alias_and_loop(self):
+        src, out, before = self.paths
+        sf.write(src, np.zeros(100), 22050)
+        before.symlink_to(out)
+        with patch.object(sys, "argv", self.argv), self.assertRaises(SystemExit):
+            eq.main()
+        self.assertFalse(out.exists())
+        out.symlink_to(before)
+        with patch.object(sys, "argv", self.argv), self.assertRaises(SystemExit):
+            eq.main()
+        self.assertTrue(before.is_symlink() and out.is_symlink())
+
     def test_interrupted_write(self):
         src, out, before = self.paths
         sf.write(src, np.zeros(100), 22050)

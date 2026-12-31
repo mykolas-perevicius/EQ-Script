@@ -91,7 +91,10 @@ with (
 ):
     threading.Thread(target=server.serve_forever, daemon=True).start()
     browser = getattr(pw, os.environ.get("ENGINE", "chromium")).launch()
-    page = browser.new_page(has_touch=True, viewport={"width": 402, "height": 874})
+    context = browser.new_context(
+        has_touch=True, viewport={"width": 402, "height": 874}
+    )
+    page = context.new_page()
     errors = []
     page.on("pageerror", lambda e: (print(e), errors.append(str(e))))
     url = f"http://127.0.0.1:{server.server_port}/"
@@ -108,12 +111,19 @@ with (
     page.set_default_timeout(10000)
     page.context.set_offline(True)
     blind_test(second)
-    second.close()
+    assert second.evaluate("localStorage.getItem('ear-v1')") is None
+    second.tap("#reset")
+    page.bring_to_front()
+    assert page.evaluate("!ctx && preset==='Warmer' && bands.length===4")
     page.get_by_text("Clearer voice").click()
     probe = Path(tmp) / "low.wav"
     sf.write(probe, np.zeros(8000), 8000)
     page.locator("#file").set_input_files(probe)
     expect(page.locator("#name")).to_contain_text("low.wav")
+    expect(page.locator("#save")).to_be_enabled()
+    assert page.evaluate("bands[3].hz===9000 && audibleBands()[3].hz===3920")
+    page.tap("#exportEQ")
+    page.tap("#dismissEQ")
     page.click("#demo")
     page.locator(".bands .band").nth(3).click()
     assert page.input_value("#hz") == "9000", page.input_value("#hz")
@@ -151,6 +161,16 @@ with (
     assert float(page.input_value("#hz")) > 1800
     assert page.evaluate("document.documentElement.scrollWidth") <= 402
     features(page, Path(tmp))
+    second.bring_to_front()
+    second.tap("#game")
+    expect(second.locator("#score")).to_have_text("6 / 6 correct")
+    second.locator(f'#answers button[value="{second.evaluate("answer")}"]').tap()
+    expect(second.locator("#score")).to_have_text("7 / 7 correct")
+    second.tap("#close")
+    assert second.evaluate("bands.length===3 && !preset")
+    second.close()
+    page.bring_to_front()
+    page.wait_for_function("()=>wins===7 && attempts===7")
     for sr, n in [(22050, 2), (44100, 1), (48000, 2)]:
         check(page, Path(tmp), sr, n)
         exchange(page, Path(tmp), sr)

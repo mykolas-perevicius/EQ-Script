@@ -195,10 +195,45 @@ let wins = 0,
   changed,
   gameSource,
   clips;
-try {
+function readScore() {
   const stats = JSON.parse(localStorage.getItem("ear-v1"));
-  if (stats?.every(Number.isSafeInteger)) [wins, attempts] = stats;
+  if (
+    Array.isArray(stats) &&
+    stats.length === 2 &&
+    stats.every(Number.isSafeInteger) &&
+    stats[0] >= 0 &&
+    stats[0] <= stats[1]
+  ) {
+    [wins, attempts] = stats;
+  }
+}
+try {
+  readScore();
 } catch {}
+window.addEventListener("storage", (e) => {
+  if (e.key !== "ear-v1") return;
+  try {
+    readScore();
+    score();
+  } catch {}
+});
+function recordGuess(correct) {
+  const save = () => {
+    try {
+      readScore();
+    } catch {}
+    attempts++;
+    wins += Number(correct);
+    try {
+      localStorage.setItem("ear-v1", JSON.stringify([wins, attempts]));
+    } catch {}
+    score();
+  };
+  // Serialize read-modify-write across same-origin tabs on secure origins.
+  if (navigator.locks)
+    navigator.locks.request("eq-ear-score", save).catch(save);
+  else save();
+}
 function score() {
   $("score").textContent = wins + " / " + attempts + " correct";
 }
@@ -243,11 +278,7 @@ function round() {
   for (const hz of options) {
     const el = button(hz + " Hz", () => {
       if (!$("next").disabled) return;
-      attempts++;
-      if (hz === answer) wins++;
-      try {
-        localStorage.setItem("ear-v1", JSON.stringify([wins, attempts]));
-      } catch {}
+      recordGuess(hz === answer);
       for (const choice of $("answers").children) {
         choice.disabled = true;
         if (Number(choice.value) === answer) choice.className = "correct";
@@ -260,7 +291,6 @@ function round() {
         changed +
         " dB";
       $("next").disabled = false;
-      score();
     });
     el.value = hz;
     $("answers").append(el);

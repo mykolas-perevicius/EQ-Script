@@ -70,7 +70,7 @@ def save_outputs(outputs, rate):
         for target, data in outputs:
             with tempfile.NamedTemporaryFile(dir=target.parent, delete=False) as temp:
                 staged.append((Path(temp.name), target))
-            sf.write(temp.name, data, rate, format="WAV", subtype="PCM_16")
+                sf.write(temp, data, rate, format="WAV", subtype="PCM_16")
         for temp_path, target in staged:
             os.replace(temp_path, target)
     finally:
@@ -99,12 +99,18 @@ def main():
     )
     args = parser.parse_args()
     paths = [args.input_file, args.output_file] + ([args.before] if args.before else [])
-    if any(
-        a.resolve() == b.resolve()
-        or (a.exists() and b.exists() and os.path.samefile(a, b))
-        for a, b in combinations(paths, 2)
-    ):
-        parser.error("choose distinct input and output files")
+    try:
+        for p in paths:
+            if p.is_symlink():
+                p.resolve(strict=True)
+        if any(
+            a.resolve() == b.resolve()
+            or (a.exists() and b.exists() and os.path.samefile(a, b))
+            for a, b in combinations(paths, 2)
+        ):
+            parser.error("choose distinct input and output files")
+    except (OSError, RuntimeError) as error:
+        parser.error(f"invalid input or output path: {error}")
     bands = args.band or [("peak", args.peak_freq, args.gain_dB, args.q_factor)]
     try:
         samples, rate = sf.read(args.input_file, always_2d=True)
