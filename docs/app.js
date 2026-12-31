@@ -220,8 +220,9 @@ worker.onmessage = async ({ data }) => {
         dryGain: data.dryGain,
         wetGain: data.wetGain,
         file: data.file,
+        wetPeak: data.wetPeak,
       };
-      $("save").disabled = false;
+      $("save").disabled = $("blind").disabled = $("exportEQ").disabled = false;
       $("status").textContent = "RMS matched";
       if (playing) route();
     }
@@ -472,7 +473,7 @@ function update() {
     result.buf = null;
     result.file = null;
   }
-  $("save").disabled = true;
+  $("save").disabled = $("blind").disabled = $("exportEQ").disabled = true;
   $("status").textContent = "Matching…";
   requestRender();
   if (playing && !original) route();

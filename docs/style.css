@@ -584,3 +584,66 @@ dialog p,
     display: none;
   }
 }
+.actions {
+  display: flex;
+  gap: 8px;
+  margin: 0 0 12px;
+}
+.actions button {
+  height: 39px;
+}
+#blind {
+  color: var(--lime);
+  border-color: #596e41;
+}
+#listen button,
+#guess button,
+.actions button {
+  flex: 1;
+}
+#listen button {
+  font-size: 24px;
+  height: 76px;
+}
+#listen [aria-pressed="true"] {
+  background: var(--lime);
+  color: #172011;
+}
+#progress {
+  color: var(--lime);
+  letter-spacing: 0.08em;
+  font-size: 13px;
+}
+#clip,
+#headroom {
+  font-variant-numeric: tabular-nums;
+}
+#problem {
+  color: #ffb685;
+}
+#eqFile {
+  width: 100%;
+}
+#exports button {
+  width: 100%;
+  margin-top: 10px;
+  height: 46px;
+}
+#exchange h2 {
+  margin: 0;
+}
+#verdict:empty {
+  display: none;
+}
+@media (max-width: 680px) {
+  .actions {
+    gap: 5px;
+  }
+  .actions button {
+    padding: 0 4px;
+  }
+  #plot {
+    height: 25vh;
+    min-height: 200px;
+  }
+}

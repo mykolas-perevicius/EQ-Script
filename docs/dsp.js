@@ -88,6 +88,7 @@ function render(channels, rate, bands, inPlace = false) {
   return {
     dryGain,
     wetGain,
+    wetPeak,
     channels: wet,
   };
 }

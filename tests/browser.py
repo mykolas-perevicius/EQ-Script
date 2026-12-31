@@ -11,6 +11,8 @@ from pathlib import Path
 
 import numpy as np
 import soundfile as sf
+from blind import blind_test
+from exchange import exchange
 from features import features
 from long_file import benchmark
 from playwright.sync_api import expect, sync_playwright
@@ -100,8 +102,13 @@ with (
         ),
     )
     page.goto(url)
+    second = page.context.new_page()
+    second.on("pageerror", lambda e: (print(e), errors.append(str(e))))
+    second.goto(url)
     page.set_default_timeout(10000)
     page.context.set_offline(True)
+    blind_test(second)
+    second.close()
     page.get_by_text("Clearer voice").click()
     probe = Path(tmp) / "low.wav"
     sf.write(probe, np.zeros(8000), 8000)
@@ -146,6 +153,7 @@ with (
     features(page, Path(tmp))
     for sr, n in [(22050, 2), (44100, 1), (48000, 2)]:
         check(page, Path(tmp), sr, n)
+        exchange(page, Path(tmp), sr)
     page.get_by_text("Warmer").click()
     benchmark(page, Path(tmp))
     browser.close()

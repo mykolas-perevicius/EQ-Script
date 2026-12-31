@@ -66,6 +66,56 @@
           >Link
         </button>
       </nav>
+      <div class="actions">
+        <button id="blind" disabled>Blind test</button>
+        <button id="importEQ">Import EQ</button>
+        <button id="exportEQ" disabled>Export EQ</button>
+      </div>
+      <dialog id="abx" aria-labelledby="abxTitle">
+        <div class="row">
+          <strong id="progress"></strong
+          ><button id="leave" aria-label="Close blind test">×</button>
+        </div>
+        <h2 id="abxTitle">Which one matches X?</h2>
+        <div id="trial">
+          <p>
+            A and B are the original and EQ in random order. Tap each to listen.
+            Switch as often as you like.
+          </p>
+          <div class="row" id="listen">
+            <button>A</button><button>B</button><button>X</button>
+          </div>
+          <p id="clip"></p>
+          <div class="row" id="guess">
+            <button>X is A</button><button>X is B</button>
+          </div>
+        </div>
+        <p id="verdict" role="status"></p>
+      </dialog>
+      <dialog id="exchange" aria-labelledby="exchangeTitle">
+        <div class="row">
+          <h2 id="exchangeTitle"></h2>
+          <button id="dismissEQ" aria-label="Close EQ files">×</button>
+        </div>
+        <div id="exports">
+          <p id="headroom"></p>
+          <button data-format="apo">Equalizer APO · TXT</button>
+          <button data-format="plain">Parametric list · CSV</button>
+          <button data-format="auto">AutoEq · ParametricEQ.txt</button>
+        </div>
+        <div id="imports">
+          <p>
+            Open a parametric TXT or CSV file. A valid file replaces your bands.
+            Undo restores them.
+          </p>
+          <input
+            type="file"
+            id="eqFile"
+            accept=".txt,.csv,text/plain,text/csv"
+          />
+          <p id="problem" role="alert"></p>
+        </div>
+      </dialog>
       <div id="notice" role="status"></div>
       <div id="sharing" hidden>
         <label>Preset only · no audio<input readonly id="address" /></label
@@ -211,5 +261,7 @@
     <script src="dsp.js"></script>
     <script src="app.js"></script>
     <script src="tools.js"></script>
+    <script src="abx.js"></script>
+    <script src="exchange.js"></script>
   </body>
 </html>

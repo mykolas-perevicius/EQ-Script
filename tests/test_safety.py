@@ -3,6 +3,7 @@ import subprocess
 import sys
 import tempfile
 import unittest
+from itertools import product
 from pathlib import Path
 from unittest.mock import patch
 
@@ -26,13 +27,16 @@ class Safety(unittest.TestCase):
         self.argv = ["eq", *map(str, self.paths[:2]), "--before", str(self.paths[2])]
 
     def test_aliases(self):
-        for i, j in [(0, 1), (0, 2), (1, 2)]:
-            with self.subTest(pair=(i, j)), patch.object(sys, "argv", self.argv):
+        for (i, j), link in product([(0, 1), (0, 2), (1, 2)], [os.link, os.symlink]):
+            with (
+                self.subTest(pair=(i, j), link=link.__name__),
+                patch.object(sys, "argv", self.argv),
+            ):
                 for p in self.paths:
                     p.unlink(missing_ok=True)
                     sf.write(p, np.arange(256) / 512, 22050)
                 self.paths[j].unlink()
-                os.link(self.paths[i], self.paths[j])
+                link(self.paths[i], self.paths[j])
                 original = [p.read_bytes() for p in self.paths]
                 with self.assertRaises(SystemExit):
                     eq.main()
